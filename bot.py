@@ -12,8 +12,8 @@ client = AsyncOpenAI(
     base_url="https://api.groq.com/openai/v1"
 )
 
-# Актуальная vision-модель (замена выключенной llama-3.2-11b-vision)
-MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
+# Рабочая модель: и текст, и картинки
+MODEL = "qwen/qwen3.8-27b"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -27,7 +27,6 @@ async def handle_message(message: types.Message):
     messages = []
 
     if message.photo:
-        # Скачиваем фото и переводим в base64 (надёжно, без публичного URL)
         photo = message.photo[-1]  # самое большое разрешение
         file = await bot.get_file(photo.file_id)
         raw = await bot.download_file(file.file_path)
