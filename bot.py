@@ -1,5 +1,6 @@
 import os
 import asyncio
+import base64
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
 from openai import AsyncOpenAI, APIStatusError
@@ -11,43 +12,40 @@ client = AsyncOpenAI(
     base_url="https://api.groq.com/openai/v1"
 )
 
-# Модель с поддержкой изображений
-MODEL = "llama-3.2-11b-vision-preview"
+# Актуальная vision-модель (замена выключенной llama-3.2-11b-vision)
+MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
 @dp.message(Command("start"))
 async def start(message: types.Message):
-    await message.answer("Привет! Можешь писать текст или кидать фото с заданием — решу.")
+    await message.answer("Привет! Пиши текст или кидай фото с заданием — решу.")
 
 @dp.message()
 async def handle_message(message: types.Message):
     messages = []
-    
-    # Если есть фото
+
     if message.photo:
-        # Берём самое большое фото
-        photo = message.photo[-1]
+        # Скачиваем фото и переводим в base64 (надёжно, без публичного URL)
+        photo = message.photo[-1]  # самое большое разрешение
         file = await bot.get_file(photo.file_id)
-        file_url = f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file.file_path}"
-        
-        # Если есть подпись к фото
-        caption = message.caption or "Реши задание на фото"
-        
+        raw = await bot.download_file(file.file_path)
+        b64 = base64.b64encode(raw.read()).decode()
+
+        caption = message.caption or "Реши задание на фото подробно."
         messages.append({
             "role": "user",
             "content": [
                 {"type": "text", "text": caption},
-                {"type": "image_url", "image_url": {"url": file_url}}
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}
             ]
         })
-    # Если просто текст
     elif message.text:
         messages.append({"role": "user", "content": message.text})
     else:
         return
-    
+
     await message.answer("Думаю...")
     try:
         response = await client.chat.completions.create(
