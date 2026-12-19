@@ -6,36 +6,59 @@ from openai import AsyncOpenAI, APIStatusError
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 
-# Groq — бесплатно, без карты, Qwen есть
 client = AsyncOpenAI(
     api_key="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",
     base_url="https://api.groq.com/openai/v1"
 )
 
-MODEL = "qwen/qwen3.8-27b"
+# Модель с поддержкой изображений
+MODEL = "llama-3.2-11b-vision-preview"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
 @dp.message(Command("start"))
 async def start(message: types.Message):
-    await message.answer("Привет! Пиши вопрос — отвечу через Qwen (Groq).")
+    await message.answer("Привет! Можешь писать текст или кидать фото с заданием — решу.")
 
 @dp.message()
 async def handle_message(message: types.Message):
-    if not message.text:
+    messages = []
+    
+    # Если есть фото
+    if message.photo:
+        # Берём самое большое фото
+        photo = message.photo[-1]
+        file = await bot.get_file(photo.file_id)
+        file_url = f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file.file_path}"
+        
+        # Если есть подпись к фото
+        caption = message.caption or "Реши задание на фото"
+        
+        messages.append({
+            "role": "user",
+            "content": [
+                {"type": "text", "text": caption},
+                {"type": "image_url", "image_url": {"url": file_url}}
+            ]
+        })
+    # Если просто текст
+    elif message.text:
+        messages.append({"role": "user", "content": message.text})
+    else:
         return
+    
     await message.answer("Думаю...")
     try:
         response = await client.chat.completions.create(
             model=MODEL,
-            messages=[{"role": "user", "content": message.text}],
+            messages=messages,
             max_tokens=1024
         )
         await message.answer(response.choices[0].message.content)
     except APIStatusError as e:
         if e.status_code == 429:
-            await message.answer("Слишком часто, подожди ~минуту и повтори.")
+            await message.answer("Слишком часто, подожди ~минуту.")
         else:
             await message.answer(f"Ошибка API: {e}")
     except Exception as e:
