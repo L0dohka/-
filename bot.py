@@ -6,20 +6,20 @@ from openai import AsyncOpenAI, APIStatusError
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 
-# OVHcloud — без ключа и без регистрации, блокировка РФ не мешает
+# Groq — бесплатно, без карты, Qwen есть
 client = AsyncOpenAI(
-    api_key="none",  # заглушка, ключ не требуется
-    base_url="https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
+    api_key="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",
+    base_url="https://api.groq.com/openai/v1"
 )
 
-MODEL = "Qwen3.8-27B"  # если будет тормозить/лимит — поменяй на "Qwen3.5-9B"
+MODEL = "qwen/qwen3.8-27b"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
 @dp.message(Command("start"))
 async def start(message: types.Message):
-    await message.answer("Привет! Пиши вопрос — отвечу через Qwen (OVHcloud).")
+    await message.answer("Привет! Пиши вопрос — отвечу через Qwen (Groq).")
 
 @dp.message()
 async def handle_message(message: types.Message):
